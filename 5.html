@@ -1,0 +1,250 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Aurora Pulse Quiz</title>
+  <style>
+    body {
+      background: radial-gradient(circle at top, #0f0c29, #302b63, #24243e);
+      color: #fff;
+      font-family: 'Segoe UI', sans-serif;
+      padding: 20px;
+    }
+    h1, h2 {
+      text-align: center;
+      color: #00ffd5;
+    }
+    select, button, input {
+      padding: 10px;
+      margin: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #00ffd5;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    input[type="text"] {
+      width: 200px;
+    }
+    .question-block {
+      display: none;
+      margin: 20px auto;
+      padding: 20px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      max-width: 600px;
+    }
+    .question-block.active {
+      display: block;
+    }
+    .feedback {
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    #review-container, #history-log, #creator-panel {
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🌌 Aurora Pulse Quiz</h1>
+
+  <div>
+    <label>Topic:</label>
+    <select id="topic-select" onchange="toggleCustomTopic(this.value)">
+      <option value="general">General</option>
+      <option value="science">Science</option>
+      <option value="custom">Custom</option>
+    </select>
+    <input type="text" id="custom-topic" placeholder="Enter custom topic" style="display:none;" />
+
+    <label>Difficulty:</label>
+    <select id="difficulty-select">
+      <option value="easy">Easy</option>
+      <option value="medium">Medium</option>
+    </select>
+
+    <button onclick="startQuiz()">Start Quiz</button>
+  </div>
+
+  <div id="quiz-container"></div>
+  <div id="review-container" style="display:none;"></div>
+  <div id="history-log"></div>
+
+  <div id="creator-panel">
+    <h2>Create Your Own Quiz</h2>
+    <input type="text" id="creator-topic" placeholder="Topic" />
+    <input type="text" id="creator-difficulty" placeholder="Difficulty" />
+    <input type="text" id="creator-question" placeholder="Question" />
+    <input type="text" id="creator-answer" placeholder="Correct Answer" />
+    <input type="text" id="creator-options" placeholder="Options (comma-separated)" />
+    <button onclick="addCustomQuestion()">Add Question</button>
+  </div>
+
+  <script>
+    let questionBank = {
+      general: {
+        easy: [
+          { q: "What is the capital of France?", a: "Paris", options: ["Paris", "Rome", "Berlin", "Madrid"] },
+          { q: "How many continents are there?", a: "7", options: ["5", "6", "7", "8"] }
+        ],
+        medium: [
+          { q: "Who wrote 'Romeo and Juliet'?", a: "William Shakespeare", options: ["Charles Dickens", "William Shakespeare", "Jane Austen", "Mark Twain"] },
+          { q: "What is the boiling point of water in Celsius?", a: "100", options: ["90", "100", "110", "120"] }
+        ]
+      },
+      science: {
+        easy: [
+          { q: "What planet do we live on?", a: "Earth", options: ["Mars", "Earth", "Venus", "Jupiter"] },
+          { q: "What gas do plants breathe in?", a: "Carbon Dioxide", options: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"] }
+        ],
+        medium: [
+          { q: "What is the chemical symbol for gold?", a: "Au", options: ["Ag", "Au", "Pb", "Fe"] },
+          { q: "Which organ pumps blood through the body?", a: "Heart", options: ["Lungs", "Brain", "Heart", "Kidneys"] }
+        ]
+      }
+    };
+
+    let questions = [];
+    let currentQuestion = 0;
+    let score = 0;
+    let totalQuestions = 0;
+    let timerInterval;
+
+    function toggleCustomTopic(value) {
+      document.getElementById("custom-topic").style.display = value === "custom" ? "inline-block" : "none";
+    }
+
+    function startQuiz() {
+      score = 0;
+      currentQuestion = 0;
+      document.getElementById("quiz-container").innerHTML = "";
+      document.getElementById("review-container").style.display = "none";
+      let topic = document.getElementById("topic-select").value;
+      if (topic === "custom") {
+        topic = document.getElementById("custom-topic").value.trim().toLowerCase();
+      }
+      let difficulty = document.getElementById("difficulty-select").value;
+      questions = questionBank[topic]?.[difficulty] || [];
+      totalQuestions = questions.length;
+      if (totalQuestions === 0) {
+        alert("No questions available for this topic and difficulty.");
+        return;
+      }
+      generateQuiz();
+    }
+
+    function generateQuiz() {
+      let container = document.getElementById("quiz-container");
+      questions.forEach((q, index) => {
+        let block = document.createElement("div");
+        block.className = "question-block";
+        if (index === 0) block.classList.add("active");
+
+        block.innerHTML = `<p>${q.q}</p>` +
+          q.options.map(opt => `<button onclick="checkAnswer(this, '${q.a}', ${index})">${opt}</button>`).join("") +
+          `<div class="feedback"></div>` +
+          `${index > 0 ? `<button onclick="goToQuestion(${index - 1})">⬅ Previous</button>` : ""}` +
+          `${index < questions.length - 1 ? `<button onclick="goToQuestion(${index + 1})">Next ➡</button>` : `<button onclick="nextQuestion()">Finish</button>`}`;
+
+        container.appendChild(block);
+      });
+      startTimer();
+    }
+
+    function checkAnswer(btn, correct, index) {
+      let feedback = btn.parentElement.querySelector(".feedback");
+      if (btn.textContent === correct) {
+        feedback.textContent = "✅ Correct!";
+        feedback.style.color = "#00ff88";
+        score++;
+      } else {
+        feedback.textContent = `❌ Incorrect! Correct answer: ${correct}`;
+        feedback.style.color = "#ff4d4d";
+      }
+    }
+
+    function goToQuestion(index) {
+      let blocks = document.querySelectorAll(".question-block");
+      blocks[currentQuestion].classList.remove("active");
+      currentQuestion = index;
+      blocks[currentQuestion].classList.add("active");
+      clearInterval(timerInterval);
+      startTimer();
+    }
+
+    function nextQuestion() {
+      let blocks = document.querySelectorAll(".question-block");
+      blocks[currentQuestion].classList.remove("active");
+      currentQuestion++;
+      if (currentQuestion < blocks.length) {
+        blocks[currentQuestion].classList.add("active");
+        startTimer();
+      } else {
+        showReview(blocks);
+        saveHistory();
+      }
+    }
+
+    function showReview(blocks) {
+      document.getElementById("quiz-container").style.display = "none";
+      document.getElementById("review-container").style.display = "block";
+      let html = `<h2>📝 Review Your Answers</h2>`;
+      blocks.forEach((block, i) => {
+        let question = block.querySelector("p").innerHTML;
+        let feedback = block.querySelector(".feedback").innerHTML;
+        html += `<div style="margin:20px; padding:20px; background:rgba(255,255,255,0.05); border-radius:12px;">
+          <p>${question}</p>
+          <p>${feedback}</p>
+        </div>`;
+      });
+      html += `<button onclick="location.reload()">🔁 Restart Quiz</button>`;
+      document.getElementById("review-container").innerHTML = html;
+    }
+
+    function saveHistory() {
+      let topic = document.getElementById("topic-select").value;
+      if (topic === "custom") {
+        topic = document.getElementById("custom-topic").value.trim().toLowerCase();
+      }
+      let difficulty = document.getElementById("difficulty-select").value;
+      let timestamp = new Date().toLocaleString();
+      let entry = { topic, difficulty, score, total: totalQuestions, time: timestamp };
+      let history = JSON.parse(localStorage.getItem("quizHistory") || "[]");
+      history.push(entry);
+      localStorage.setItem("quizHistory", JSON.stringify(history));
+      showHistory();
+    }
+
+    function showhistory(){
+      let history = JSON.parse(localStorage.getItem("quizHistory") || "[]");
+      let html = `<h2>📜 Quiz History</h2>`;
+      history.slice(-5).reverse().forEach(h => {
+        html += `<div style="margin:10px; padding:10px; background:rgba(255,255,255,0.05); border-radius:10px;">
+          <p><strong>${h.topic}</strong> (${h.difficulty}) — ${h.score}/${h.total}</p>
+          <p><em>${h.time}</em></p>
+        </div>`;
+      });
+      document.getElementById("history-log").innerHTML = html;
+    }
+
+    function startTimer() {
+      let time = 15;
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (time <= 0) {
+          clearInterval(timerInterval);
+          nextQuestion();
+        }
+        time--;
+      }, 1000);
+    }
+
+    window.onload = function () {
+      showHistory();
+    };
+  </script>
+</body>
+</html>
